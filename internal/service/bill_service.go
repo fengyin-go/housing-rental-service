@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"rental/internal/model"
+	"rental/internal/store"
 	"rental/pkg/idgen"
 )
 
@@ -70,18 +71,12 @@ func (s *Service) ListBills(filter model.BillFilter, page, size int) ([]*model.B
 
 // PayBill 缴费：标记账单已缴并生成缴费记录。
 func (s *Service) PayBill(id, method string) (*model.Bill, error) {
-	b, err := s.store.GetBill(id)
-	if err != nil {
-		return nil, err
-	}
-	if !model.CanTransitionBill(b.Status, model.BillPaid) {
+	now := time.Now()
+	b, err := s.store.TransitionBillStatus(id, model.BillPaid, &now)
+	if err == store.ErrConflict {
 		return nil, model.NewValidationError("status", "当前状态不可标记已缴")
 	}
-	time.Sleep(2 * time.Millisecond)
-	now := time.Now()
-	b.Status = model.BillPaid
-	b.PaidAt = &now
-	if err := s.store.UpdateBill(b); err != nil {
+	if err != nil {
 		return nil, err
 	}
 	payment := &model.Payment{
@@ -104,18 +99,11 @@ func (s *Service) PayBill(id, method string) (*model.Bill, error) {
 
 // MarkBillOverdue 标记账单逾期。
 func (s *Service) MarkBillOverdue(id string) (*model.Bill, error) {
-	b, err := s.store.GetBill(id)
-	if err != nil {
-		return nil, err
-	}
-	if !model.CanTransitionBill(b.Status, model.BillOverdue) {
+	b, err := s.store.TransitionBillStatus(id, model.BillOverdue, nil)
+	if err == store.ErrConflict {
 		return nil, model.NewValidationError("status", "当前状态不可标记逾期")
 	}
-	b.Status = model.BillOverdue
-	if err := s.store.UpdateBill(b); err != nil {
-		return nil, err
-	}
-	return b, nil
+	return b, err
 }
 
 func (s *Service) DeleteBill(id string) error {

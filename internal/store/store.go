@@ -3,6 +3,7 @@ package store
 
 import (
 	"errors"
+	"time"
 
 	"rental/internal/model"
 )
@@ -37,6 +38,7 @@ type Store interface {
 	GetBill(id string) (*model.Bill, error)
 	ListBills() []*model.Bill
 	GetBillByContractPeriod(contractID, period string) (*model.Bill, error)
+	TransitionBillStatus(id, status string, paidAt *time.Time) (*model.Bill, error)
 	UpdateBill(b *model.Bill) error
 	DeleteBill(id string) error
 

@@ -1,6 +1,10 @@
 package store
 
-import "rental/internal/model"
+import (
+	"time"
+
+	"rental/internal/model"
+)
 
 func (s *MemoryStore) CreateBill(b *model.Bill) error {
 	s.mu.Lock()
@@ -38,6 +42,23 @@ func (s *MemoryStore) GetBillByContractPeriod(contractID, period string) (*model
 		}
 	}
 	return nil, ErrNotFound
+}
+
+func (s *MemoryStore) TransitionBillStatus(id, status string, paidAt *time.Time) (*model.Bill, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b, ok := s.bills[id]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	if b.Status != model.BillUnpaid || !model.CanTransitionBill(b.Status, status) {
+		return nil, ErrConflict
+	}
+	next := *b
+	next.Status = status
+	next.PaidAt = paidAt
+	s.bills[id] = &next
+	return &next, nil
 }
 
 func (s *MemoryStore) UpdateBill(b *model.Bill) error {
