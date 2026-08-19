@@ -24,7 +24,7 @@ type Property struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
-func (p *Property) CanReserve() bool {
+func (p *Property) CanReserveAndAdvance() bool {
 	return p != nil && p.Status == PropertyVacant
 }
 

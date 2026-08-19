@@ -71,7 +71,7 @@ func (s *Service) ActivateContract(id string) (*model.Contract, error) {
 	next := *c
 	next.Status = model.ContractActive
 	next.UpdatedAt = time.Now()
-	if _, err := s.store.ReserveProperty(next.PropertyID); err != nil {
+	if _, err := s.store.ReserveVacantProperty(next.PropertyID); err != nil {
 		if err == store.ErrConflict {
 			return nil, model.NewValidationError("property_id", "房源当前不可出租")
 		}
