@@ -27,6 +27,10 @@ func CanTransitionBill(from, to string) bool {
 	return false
 }
 
+func CanMarkBillOverdue(status string) bool {
+	return status == BillUnpaid
+}
+
 var periodRe = regexp.MustCompile(`^\d{4}-\d{2}$`)
 
 // Bill 租金账单。金额单位「分」。

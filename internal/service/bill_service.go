@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"rental/internal/model"
+	"rental/internal/store"
 	"rental/pkg/idgen"
 )
 
@@ -103,19 +104,11 @@ func (s *Service) PayBill(id, method string) (*model.Bill, error) {
 
 // MarkBillOverdue 标记账单逾期。
 func (s *Service) MarkBillOverdue(id string) (*model.Bill, error) {
-	b, err := s.store.GetBill(id)
-	if err != nil {
-		return nil, err
-	}
-	if !model.CanTransitionBill(b.Status, model.BillOverdue) {
+	b, err := s.store.TransitionBillToOverdue(id)
+	if err == store.ErrConflict {
 		return nil, model.NewValidationError("status", "当前状态不可标记逾期")
 	}
-	time.Sleep(2 * time.Millisecond)
-	b.Status = model.BillOverdue
-	if err := s.store.UpdateBill(b); err != nil {
-		return nil, err
-	}
-	return b, nil
+	return b, err
 }
 
 func (s *Service) DeleteBill(id string) error {
