@@ -44,6 +44,7 @@ type Store interface {
 	GetRepair(id string) (*model.Repair, error)
 	ListRepairs() []*model.Repair
 	UpdateRepair(r *model.Repair) error
+	TransitionRepairOnce(r *model.Repair) error
 	DeleteRepair(id string) error
 
 	CreatePayment(p *model.Payment) error
