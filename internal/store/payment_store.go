@@ -1,11 +1,29 @@
 package store
 
-import "rental/internal/model"
+import (
+	"time"
+
+	"rental/internal/model"
+)
 
 func (s *MemoryStore) CreatePayment(p *model.Payment) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.payments[p.ID] = p
+	return nil
+}
+
+func (s *MemoryStore) CreateUniquePayment(p *model.Payment) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, existing := range s.payments {
+		if existing.PaymentUniqKey() == p.PaymentUniqKey() {
+			return ErrConflict
+		}
+	}
+	next := *p
+	next.PaidAt = time.Now()
+	s.payments[p.ID] = &next
 	return nil
 }
 

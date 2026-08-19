@@ -95,7 +95,7 @@ func (s *Service) PayBill(id, method string) (*model.Bill, error) {
 	if err := payment.Validate(); err != nil {
 		return nil, err
 	}
-	if err := s.store.CreatePayment(payment); err != nil {
+	if err := s.store.CreateUniquePayment(payment); err != nil {
 		return nil, err
 	}
 	return b, nil

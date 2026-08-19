@@ -47,6 +47,7 @@ type Store interface {
 	DeleteRepair(id string) error
 
 	CreatePayment(p *model.Payment) error
+	CreateUniquePayment(p *model.Payment) error
 	GetPayment(id string) (*model.Payment, error)
 	ListPayments() []*model.Payment
 	DeletePayment(id string) error
