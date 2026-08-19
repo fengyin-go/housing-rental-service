@@ -1,11 +1,29 @@
 package store
 
-import "rental/internal/model"
+import (
+	"time"
+
+	"rental/internal/model"
+)
 
 func (s *MemoryStore) CreateBill(b *model.Bill) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.bills[b.ID] = b
+	return nil
+}
+
+func (s *MemoryStore) CreateUniqueBill(b *model.Bill) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, existing := range s.bills {
+		if existing.UniqueKey() == b.UniqueKey() {
+			return ErrConflict
+		}
+	}
+	next := *b
+	next.CreatedAt = time.Now()
+	s.bills[b.ID] = &next
 	return nil
 }
 
