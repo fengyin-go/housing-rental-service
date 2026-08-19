@@ -1,10 +1,12 @@
 package service
 
 import (
+	"errors"
 	"sort"
 	"time"
 
 	"rental/internal/model"
+	"rental/internal/store"
 	"rental/pkg/idgen"
 )
 
@@ -102,20 +104,25 @@ func (s *Service) PayBill(id, method string) (*model.Bill, error) {
 }
 
 // MarkBillOverdue 标记账单逾期。
+// 通过原子状态流转（unpaid→overdue）保证并发催收任务重叠时只有一个能真正完成流转，
+// 重复调用（账单已逾期）返回校验错误而非成功，避免被当成成功并重复发送通知。
 func (s *Service) MarkBillOverdue(id string) (*model.Bill, error) {
-	b, err := s.store.GetBill(id)
-	if err != nil {
-		return nil, err
+	b, err := s.store.TransitionBillStatus(id, model.BillUnpaid, model.BillOverdue)
+	if err == nil {
+		return b, nil
 	}
-	if !model.CanTransitionBill(b.Status, model.BillOverdue) {
-		return nil, model.NewValidationError("status", "当前状态不可标记逾期")
+	if !errors.Is(err, store.ErrConflict) {
+		return nil, err // ErrNotFound 等
 	}
-	time.Sleep(2 * time.Millisecond)
-	b.Status = model.BillOverdue
-	if err := s.store.UpdateBill(b); err != nil {
-		return nil, err
+	// 状态不匹配：区分「已逾期（重复流转）」与「不可流转（如已缴费）」
+	cur, gerr := s.store.GetBill(id)
+	if gerr != nil {
+		return nil, gerr
 	}
-	return b, nil
+	if cur.Status == model.BillOverdue {
+		return nil, model.NewValidationError("status", "账单已标记逾期")
+	}
+	return nil, model.NewValidationError("status", "当前状态不可标记逾期")
 }
 
 func (s *Service) DeleteBill(id string) error {

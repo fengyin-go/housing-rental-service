@@ -1,9 +1,11 @@
 package service
 
 import (
+	"errors"
 	"time"
 
 	"rental/internal/model"
+	"rental/internal/store"
 )
 
 // BatchTenantResult 批量创建租客的单条结果。
@@ -31,20 +33,24 @@ func (s *Service) BatchCreateTenants(inputs []model.Tenant) ([]*BatchTenantResul
 	return results, nil
 }
 
-// BatchMarkOverdue 将某合同下所有未缴账单标记为逾期，返回处理数量。
+// BatchMarkOverdue 将某合同下所有未缴账单标记为逾期，返回实际流转的数量。
+// 逐条原子流转，并发催收任务重叠处理同一账单时只会被先完成的一方计入，
+// 避免重复流转与重复通知。
 func (s *Service) BatchMarkOverdue(contractID string) (int, error) {
 	if _, err := s.store.GetContract(contractID); err != nil {
 		return 0, err
 	}
-	bills := s.store.ListBills()
 	count := 0
-	for _, b := range bills {
-		if b.ContractID != contractID || b.Status != model.BillUnpaid {
+	for _, b := range s.store.ListBills() {
+		// 仅按不可变字段（ContractID）过滤；状态由 TransitionBillStatus 在写锁内原子判定，
+		// 不读快照里的可变 Status，避免与并发流转的数据竞争。
+		if b.ContractID != contractID {
 			continue
 		}
-		b.Status = model.BillOverdue
-		b.PaidAt = nil
-		if err := s.store.UpdateBill(b); err != nil {
+		if _, err := s.store.TransitionBillStatus(b.ID, model.BillUnpaid, model.BillOverdue); err != nil {
+			if errors.Is(err, store.ErrConflict) {
+				continue // 非未缴（已被并发任务逾期或已缴费），跳过不重复计入
+			}
 			return count, err
 		}
 		count++
@@ -55,12 +61,12 @@ func (s *Service) BatchMarkOverdue(contractID string) (int, error) {
 // ExportSnapshot 全量数据导出快照。
 type ExportSnapshot struct {
 	Properties []*model.Property `json:"properties"`
-	Tenants    []*model.Tenant    `json:"tenants"`
-	Contracts  []*model.Contract  `json:"contracts"`
-	Bills      []*model.Bill      `json:"bills"`
-	Repairs    []*model.Repair    `json:"repairs"`
-	Payments   []*model.Payment   `json:"payments"`
-	ExportedAt time.Time          `json:"exported_at"`
+	Tenants    []*model.Tenant   `json:"tenants"`
+	Contracts  []*model.Contract `json:"contracts"`
+	Bills      []*model.Bill     `json:"bills"`
+	Repairs    []*model.Repair   `json:"repairs"`
+	Payments   []*model.Payment  `json:"payments"`
+	ExportedAt time.Time         `json:"exported_at"`
 }
 
 // Export 导出当前内存中的全量数据。

@@ -39,6 +39,10 @@ type Store interface {
 	GetBillByContractPeriod(contractID, period string) (*model.Bill, error)
 	UpdateBill(b *model.Bill) error
 	DeleteBill(id string) error
+	// TransitionBillStatus 在写锁内原子地完成「读取-校验-写入」，
+	// 将账单状态由 from 流转为 to。当前状态与 from 不符时返回 ErrConflict，
+	// 供调用方判定是否为并发催收任务造成的重复流转。账单不存在返回 ErrNotFound。
+	TransitionBillStatus(id, from, to string) (*model.Bill, error)
 
 	CreateRepair(r *model.Repair) error
 	GetRepair(id string) (*model.Repair, error)
