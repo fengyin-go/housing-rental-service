@@ -39,6 +39,9 @@ type Store interface {
 	ListBills() []*model.Bill
 	GetBillByContractPeriod(contractID, period string) (*model.Bill, error)
 	UpdateBill(b *model.Bill) error
+	// TransitionBill 原子地把账单状态从 from 流转到 to：仅当当前状态等于 from 时才更新。
+	// 返回流转后的账单副本与是否实际完成流转。并发调用下至多一方完成流转。
+	TransitionBill(id, from, to string) (*model.Bill, bool, error)
 	DeleteBill(id string) error
 
 	CreateRepair(r *model.Repair) error

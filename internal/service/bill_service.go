@@ -102,18 +102,14 @@ func (s *Service) PayBill(id, method string) (*model.Bill, error) {
 	return b, nil
 }
 
-// MarkBillOverdue 标记账单逾期。
+// MarkBillOverdue 标记账单逾期。原子流转：仅未缴账单可标记，并发调用不会重复流转。
 func (s *Service) MarkBillOverdue(id string) (*model.Bill, error) {
-	b, err := s.store.GetBill(id)
+	b, ok, err := s.store.TransitionBill(id, model.BillUnpaid, model.BillOverdue)
 	if err != nil {
 		return nil, err
 	}
-	if !model.CanTransitionBill(b.Status, model.BillOverdue) {
+	if !ok {
 		return nil, model.NewValidationError("status", "当前状态不可标记逾期")
-	}
-	b.Status = model.BillOverdue
-	if err := s.store.UpdateBill(b); err != nil {
-		return nil, err
 	}
 	return b, nil
 }

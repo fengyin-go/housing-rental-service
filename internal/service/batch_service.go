@@ -31,7 +31,9 @@ func (s *Service) BatchCreateTenants(inputs []model.Tenant) ([]*BatchTenantResul
 	return results, nil
 }
 
-// BatchMarkOverdue 将某合同下所有未缴账单标记为逾期，返回处理数量。
+// BatchMarkOverdue 将某合同下所有未缴账单标记为逾期，返回实际完成流转的数量。
+// 通过原子状态流转（CAS）保证：并发批处理同一合同时每张账单至多被流转一次，
+// 不会重复计数，因此后续统计也不会多算。
 func (s *Service) BatchMarkOverdue(contractID string) (int, error) {
 	if _, err := s.store.GetContract(contractID); err != nil {
 		return 0, err
@@ -39,14 +41,17 @@ func (s *Service) BatchMarkOverdue(contractID string) (int, error) {
 	bills := s.store.ListBills()
 	count := 0
 	for _, b := range bills {
-		if b.ContractID != contractID || b.Status != model.BillUnpaid {
+		if b.ContractID != contractID {
 			continue
 		}
 		time.Sleep(2 * time.Millisecond)
-		b.Status = model.BillOverdue
-		b.PaidAt = nil
-		if err := s.store.UpdateBill(b); err != nil {
+		_, ok, err := s.store.TransitionBill(b.ID, model.BillUnpaid, model.BillOverdue)
+		if err != nil {
 			return count, err
+		}
+		if !ok {
+			// 已非未缴（被并发任务先行流转），跳过且不计入。
+			continue
 		}
 		count++
 	}

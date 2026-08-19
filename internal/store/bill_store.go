@@ -68,6 +68,26 @@ func (s *MemoryStore) UpdateBill(b *model.Bill) error {
 	return nil
 }
 
+// TransitionBill 原子地把账单状态从 from 流转到 to。
+// 仅当账单当前状态等于 from 时才更新（拷贝后改写，替换 map 条目），
+// 返回流转后的账单副本与是否实际完成流转。
+// 并发调用下至多一方完成流转，用于避免逾期批处理重复计数。
+func (s *MemoryStore) TransitionBill(id, from, to string) (*model.Bill, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b, ok := s.bills[id]
+	if !ok {
+		return nil, false, ErrNotFound
+	}
+	if b.Status != from {
+		return nil, false, nil
+	}
+	next := *b
+	next.Status = to
+	s.bills[id] = &next
+	return &next, true, nil
+}
+
 func (s *MemoryStore) DeleteBill(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
