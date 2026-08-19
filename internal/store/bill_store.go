@@ -58,6 +58,22 @@ func (s *MemoryStore) GetBillByContractPeriod(contractID, period string) (*model
 	return nil, ErrNotFound
 }
 
+func (s *MemoryStore) MarkContractBillsOverdue(contractID string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	count := 0
+	for _, b := range s.bills {
+		if b.ContractID != contractID || !model.CanMarkBillOverdue(b) {
+			continue
+		}
+		next := *b
+		next.Status = model.BillOverdue
+		s.bills[b.ID] = &next
+		count++
+	}
+	return count, nil
+}
+
 func (s *MemoryStore) UpdateBill(b *model.Bill) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

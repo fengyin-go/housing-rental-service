@@ -36,21 +36,7 @@ func (s *Service) BatchMarkOverdue(contractID string) (int, error) {
 	if _, err := s.store.GetContract(contractID); err != nil {
 		return 0, err
 	}
-	bills := s.store.ListBills()
-	count := 0
-	for _, b := range bills {
-		if b.ContractID != contractID || b.Status != model.BillUnpaid {
-			continue
-		}
-		time.Sleep(2 * time.Millisecond)
-		b.Status = model.BillOverdue
-		b.PaidAt = nil
-		if err := s.store.UpdateBill(b); err != nil {
-			return count, err
-		}
-		count++
-	}
-	return count, nil
+	return s.store.MarkContractBillsOverdue(contractID)
 }
 
 // ExportSnapshot 全量数据导出快照。

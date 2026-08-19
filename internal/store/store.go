@@ -38,6 +38,7 @@ type Store interface {
 	GetBill(id string) (*model.Bill, error)
 	ListBills() []*model.Bill
 	GetBillByContractPeriod(contractID, period string) (*model.Bill, error)
+	MarkContractBillsOverdue(contractID string) (int, error)
 	UpdateBill(b *model.Bill) error
 	DeleteBill(id string) error
 

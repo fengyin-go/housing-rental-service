@@ -27,8 +27,8 @@ func CanTransitionBill(from, to string) bool {
 	return false
 }
 
-func CanMarkBillOverdue(status string) bool {
-	return status == BillUnpaid
+func CanMarkBillOverdue(b *Bill) bool {
+	return b != nil && b.Status == BillUnpaid && b.PaidAt == nil
 }
 
 var periodRe = regexp.MustCompile(`^\d{4}-\d{2}$`)
