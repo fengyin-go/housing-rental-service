@@ -66,6 +66,10 @@ func (b *Bill) Validate() error {
 	return nil
 }
 
+func (b *Bill) UniqueKey() string {
+	return b.ContractID + ":" + b.Period
+}
+
 func validBillStatus(s string) bool {
 	return s == BillUnpaid || s == BillPaid || s == BillOverdue
 }
