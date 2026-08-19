@@ -110,6 +110,7 @@ func (s *Service) MarkBillOverdue(id string) (*model.Bill, error) {
 	if !model.CanTransitionBill(b.Status, model.BillOverdue) {
 		return nil, model.NewValidationError("status", "当前状态不可标记逾期")
 	}
+	time.Sleep(2 * time.Millisecond)
 	b.Status = model.BillOverdue
 	if err := s.store.UpdateBill(b); err != nil {
 		return nil, err
