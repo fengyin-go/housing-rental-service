@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"rental/internal/model"
+	"rental/internal/store"
 	"rental/pkg/idgen"
 )
 
@@ -95,7 +96,10 @@ func (s *Service) PayBill(id, method string) (*model.Bill, error) {
 	if err := payment.Validate(); err != nil {
 		return nil, err
 	}
-	if err := s.store.CreatePayment(payment); err != nil {
+	if err := s.store.CreatePaymentForBill(payment); err != nil {
+		if err == store.ErrConflict {
+			return nil, model.NewValidationError("bill_id", "该账单已存在缴费记录")
+		}
 		return nil, err
 	}
 	return b, nil

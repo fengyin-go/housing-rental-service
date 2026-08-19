@@ -45,6 +45,10 @@ func (p *Payment) Validate() error {
 	return nil
 }
 
+func (p *Payment) BillKey() string {
+	return p.BillID
+}
+
 // PaymentFilter 缴费记录筛选条件。
 type PaymentFilter struct {
 	Method   string

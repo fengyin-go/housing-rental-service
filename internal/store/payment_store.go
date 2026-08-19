@@ -1,12 +1,35 @@
 package store
 
-import "rental/internal/model"
+import (
+	"time"
+
+	"rental/internal/model"
+)
 
 func (s *MemoryStore) CreatePayment(p *model.Payment) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.payments[p.ID] = p
 	return nil
+}
+
+func (s *MemoryStore) CreatePaymentForBill(p *model.Payment) error {
+	if _, err := s.GetPaymentByBill(p.BillID); err == nil {
+		return ErrConflict
+	}
+	time.Sleep(2 * time.Millisecond)
+	return s.CreatePayment(p)
+}
+
+func (s *MemoryStore) GetPaymentByBill(billID string) (*model.Payment, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, payment := range s.payments {
+		if payment.BillID == billID {
+			return payment, nil
+		}
+	}
+	return nil, ErrNotFound
 }
 
 func (s *MemoryStore) GetPayment(id string) (*model.Payment, error) {

@@ -1,10 +1,49 @@
 package service
 
 import (
+	"sync"
 	"testing"
 
 	"rental/internal/model"
 )
+
+func TestConcurrentPaymentCreatesOneRecord(t *testing.T) {
+	s := newTestService()
+	p := seedProperty(t, s, "缴费并发房源 101", 300000)
+	tenant := seedTenant(t, s, "缴费租客", "13800000031")
+	c := seedContract(t, s, p.ID, tenant.ID)
+	if _, err := s.ActivateContract(c.ID); err != nil {
+		t.Fatal(err)
+	}
+	bill, err := s.GenerateBill(c.ID, "2026-10")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, _ = s.PayBill(bill.ID, model.PaymentMethodTransfer)
+		}()
+	}
+	close(start)
+	wg.Wait()
+
+	payments := s.store.ListPayments()
+	count := 0
+	for _, payment := range payments {
+		if payment.BillID == bill.ID {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("payments for one bill = %d, want 1", count)
+	}
+}
 
 // TestListFilters 覆盖各实体列表的多条件筛选。
 func TestListFilters(t *testing.T) {
