@@ -10,7 +10,7 @@ func (s *MemoryStore) CreateProperty(p *model.Property) error {
 			return ErrConflict
 		}
 	}
-	s.properties[p.ID] = p
+	s.properties[p.ID] = cloneProperty(p)
 	return nil
 }
 
@@ -21,7 +21,7 @@ func (s *MemoryStore) GetProperty(id string) (*model.Property, error) {
 	if !ok {
 		return nil, ErrNotFound
 	}
-	return p, nil
+	return cloneProperty(p), nil
 }
 
 func (s *MemoryStore) ListProperties() []*model.Property {
@@ -29,7 +29,7 @@ func (s *MemoryStore) ListProperties() []*model.Property {
 	defer s.mu.RUnlock()
 	list := make([]*model.Property, 0, len(s.properties))
 	for _, p := range s.properties {
-		list = append(list, p)
+		list = append(list, cloneProperty(p))
 	}
 	return list
 }
@@ -45,7 +45,7 @@ func (s *MemoryStore) UpdateProperty(p *model.Property) error {
 			return ErrConflict
 		}
 	}
-	s.properties[p.ID] = p
+	s.properties[p.ID] = cloneProperty(p)
 	return nil
 }
 

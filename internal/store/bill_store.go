@@ -5,7 +5,7 @@ import "rental/internal/model"
 func (s *MemoryStore) CreateBill(b *model.Bill) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.bills[b.ID] = b
+	s.bills[b.ID] = cloneBill(b)
 	return nil
 }
 
@@ -16,7 +16,7 @@ func (s *MemoryStore) GetBill(id string) (*model.Bill, error) {
 	if !ok {
 		return nil, ErrNotFound
 	}
-	return b, nil
+	return cloneBill(b), nil
 }
 
 func (s *MemoryStore) ListBills() []*model.Bill {
@@ -24,7 +24,7 @@ func (s *MemoryStore) ListBills() []*model.Bill {
 	defer s.mu.RUnlock()
 	list := make([]*model.Bill, 0, len(s.bills))
 	for _, b := range s.bills {
-		list = append(list, b)
+		list = append(list, cloneBill(b))
 	}
 	return list
 }
@@ -34,7 +34,7 @@ func (s *MemoryStore) GetBillByContractPeriod(contractID, period string) (*model
 	defer s.mu.RUnlock()
 	for _, b := range s.bills {
 		if b.ContractID == contractID && b.Period == period {
-			return b, nil
+			return cloneBill(b), nil
 		}
 	}
 	return nil, ErrNotFound
@@ -46,7 +46,7 @@ func (s *MemoryStore) UpdateBill(b *model.Bill) error {
 	if _, ok := s.bills[b.ID]; !ok {
 		return ErrNotFound
 	}
-	s.bills[b.ID] = b
+	s.bills[b.ID] = cloneBill(b)
 	return nil
 }
 

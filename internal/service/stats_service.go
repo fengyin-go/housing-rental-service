@@ -62,11 +62,11 @@ func (s *Service) PropertyStats() (*PropertyStats, error) {
 
 // PendingBill 待缴/逾期账单项。
 type PendingBill struct {
-	BillID     string `json:"bill_id"`
-	TenantID   string `json:"tenant_id"`
-	Period     string `json:"period"`
-	Amount     int64  `json:"amount"`
-	Status     string `json:"status"`
+	BillID   string `json:"bill_id"`
+	TenantID string `json:"tenant_id"`
+	Period   string `json:"period"`
+	Amount   int64  `json:"amount"`
+	Status   string `json:"status"`
 }
 
 // PendingBills 返回未缴与逾期的账单列表（可按租客筛选）。
@@ -139,13 +139,13 @@ func (s *Service) ExpiringContracts(withinDays int) ([]*ExpiringContract, error)
 
 // TenantBillSummary 租客账单汇总。
 type TenantBillSummary struct {
-	TenantID   string `json:"tenant_id"`
-	Total      int    `json:"total"`
-	PaidCount  int    `json:"paid_count"`
-	UnpaidCount int   `json:"unpaid_count"`
-	OverdueCount int  `json:"overdue_count"`
-	PaidAmount   int64 `json:"paid_amount"`   // 单位分
-	UnpaidAmount int64 `json:"unpaid_amount"` // 单位分
+	TenantID     string `json:"tenant_id"`
+	Total        int    `json:"total"`
+	PaidCount    int    `json:"paid_count"`
+	UnpaidCount  int    `json:"unpaid_count"`
+	OverdueCount int    `json:"overdue_count"`
+	PaidAmount   int64  `json:"paid_amount"`   // 单位分
+	UnpaidAmount int64  `json:"unpaid_amount"` // 单位分
 }
 
 // TenantBillSummary 统计某租客的账单汇总。

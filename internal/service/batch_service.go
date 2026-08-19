@@ -55,12 +55,12 @@ func (s *Service) BatchMarkOverdue(contractID string) (int, error) {
 // ExportSnapshot 全量数据导出快照。
 type ExportSnapshot struct {
 	Properties []*model.Property `json:"properties"`
-	Tenants    []*model.Tenant    `json:"tenants"`
-	Contracts  []*model.Contract  `json:"contracts"`
-	Bills      []*model.Bill      `json:"bills"`
-	Repairs    []*model.Repair    `json:"repairs"`
-	Payments   []*model.Payment   `json:"payments"`
-	ExportedAt time.Time          `json:"exported_at"`
+	Tenants    []*model.Tenant   `json:"tenants"`
+	Contracts  []*model.Contract `json:"contracts"`
+	Bills      []*model.Bill     `json:"bills"`
+	Repairs    []*model.Repair   `json:"repairs"`
+	Payments   []*model.Payment  `json:"payments"`
+	ExportedAt time.Time         `json:"exported_at"`
 }
 
 // Export 导出当前内存中的全量数据。

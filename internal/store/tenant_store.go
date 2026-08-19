@@ -10,7 +10,7 @@ func (s *MemoryStore) CreateTenant(t *model.Tenant) error {
 			return ErrConflict
 		}
 	}
-	s.tenants[t.ID] = t
+	s.tenants[t.ID] = cloneTenant(t)
 	return nil
 }
 
@@ -21,7 +21,7 @@ func (s *MemoryStore) GetTenant(id string) (*model.Tenant, error) {
 	if !ok {
 		return nil, ErrNotFound
 	}
-	return t, nil
+	return cloneTenant(t), nil
 }
 
 func (s *MemoryStore) ListTenants() []*model.Tenant {
@@ -29,7 +29,7 @@ func (s *MemoryStore) ListTenants() []*model.Tenant {
 	defer s.mu.RUnlock()
 	list := make([]*model.Tenant, 0, len(s.tenants))
 	for _, t := range s.tenants {
-		list = append(list, t)
+		list = append(list, cloneTenant(t))
 	}
 	return list
 }
@@ -45,7 +45,7 @@ func (s *MemoryStore) UpdateTenant(t *model.Tenant) error {
 			return ErrConflict
 		}
 	}
-	s.tenants[t.ID] = t
+	s.tenants[t.ID] = cloneTenant(t)
 	return nil
 }
 

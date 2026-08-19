@@ -5,7 +5,7 @@ import "rental/internal/model"
 func (s *MemoryStore) CreateRepair(r *model.Repair) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.repairs[r.ID] = r
+	s.repairs[r.ID] = cloneRepair(r)
 	return nil
 }
 
@@ -16,7 +16,7 @@ func (s *MemoryStore) GetRepair(id string) (*model.Repair, error) {
 	if !ok {
 		return nil, ErrNotFound
 	}
-	return r, nil
+	return cloneRepair(r), nil
 }
 
 func (s *MemoryStore) ListRepairs() []*model.Repair {
@@ -24,7 +24,7 @@ func (s *MemoryStore) ListRepairs() []*model.Repair {
 	defer s.mu.RUnlock()
 	list := make([]*model.Repair, 0, len(s.repairs))
 	for _, r := range s.repairs {
-		list = append(list, r)
+		list = append(list, cloneRepair(r))
 	}
 	return list
 }
@@ -35,7 +35,7 @@ func (s *MemoryStore) UpdateRepair(r *model.Repair) error {
 	if _, ok := s.repairs[r.ID]; !ok {
 		return ErrNotFound
 	}
-	s.repairs[r.ID] = r
+	s.repairs[r.ID] = cloneRepair(r)
 	return nil
 }
 

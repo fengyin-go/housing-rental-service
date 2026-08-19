@@ -5,7 +5,7 @@ import "rental/internal/model"
 func (s *MemoryStore) CreatePayment(p *model.Payment) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.payments[p.ID] = p
+	s.payments[p.ID] = clonePayment(p)
 	return nil
 }
 
@@ -16,7 +16,7 @@ func (s *MemoryStore) GetPayment(id string) (*model.Payment, error) {
 	if !ok {
 		return nil, ErrNotFound
 	}
-	return p, nil
+	return clonePayment(p), nil
 }
 
 func (s *MemoryStore) ListPayments() []*model.Payment {
@@ -24,7 +24,7 @@ func (s *MemoryStore) ListPayments() []*model.Payment {
 	defer s.mu.RUnlock()
 	list := make([]*model.Payment, 0, len(s.payments))
 	for _, p := range s.payments {
-		list = append(list, p)
+		list = append(list, clonePayment(p))
 	}
 	return list
 }

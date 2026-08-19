@@ -5,7 +5,7 @@ import "rental/internal/model"
 func (s *MemoryStore) CreateContract(c *model.Contract) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.contracts[c.ID] = c
+	s.contracts[c.ID] = cloneContract(c)
 	return nil
 }
 
@@ -16,7 +16,7 @@ func (s *MemoryStore) GetContract(id string) (*model.Contract, error) {
 	if !ok {
 		return nil, ErrNotFound
 	}
-	return c, nil
+	return cloneContract(c), nil
 }
 
 func (s *MemoryStore) ListContracts() []*model.Contract {
@@ -24,7 +24,7 @@ func (s *MemoryStore) ListContracts() []*model.Contract {
 	defer s.mu.RUnlock()
 	list := make([]*model.Contract, 0, len(s.contracts))
 	for _, c := range s.contracts {
-		list = append(list, c)
+		list = append(list, cloneContract(c))
 	}
 	return list
 }
@@ -35,7 +35,7 @@ func (s *MemoryStore) ListContractsByProperty(propertyID string) []*model.Contra
 	list := make([]*model.Contract, 0)
 	for _, c := range s.contracts {
 		if c.PropertyID == propertyID {
-			list = append(list, c)
+			list = append(list, cloneContract(c))
 		}
 	}
 	return list
@@ -47,7 +47,7 @@ func (s *MemoryStore) UpdateContract(c *model.Contract) error {
 	if _, ok := s.contracts[c.ID]; !ok {
 		return ErrNotFound
 	}
-	s.contracts[c.ID] = c
+	s.contracts[c.ID] = cloneContract(c)
 	return nil
 }
 
