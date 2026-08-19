@@ -1,6 +1,7 @@
 package service
 
 import (
+	"sync"
 	"testing"
 
 	"rental/internal/model"
@@ -68,6 +69,41 @@ func TestListFilters(t *testing.T) {
 	items, total, _ := s.ListProperties(model.PropertyFilter{}, 1, 1)
 	if total != 2 || len(items) != 1 {
 		t.Fatalf("page total = %d len = %d", total, len(items))
+	}
+}
+
+func TestConcurrentContractActivationKeepsSingleOccupancy(t *testing.T) {
+	s := newTestService()
+	p := seedProperty(t, s, "并发房源 101", 300000)
+	t1 := seedTenant(t, s, "甲", "13800000011")
+	t2 := seedTenant(t, s, "乙", "13800000012")
+	c1 := seedContract(t, s, p.ID, t1.ID)
+	c2 := seedContract(t, s, p.ID, t2.ID)
+
+	start := make(chan struct{})
+	errs := make(chan error, 2)
+	var wg sync.WaitGroup
+	for _, id := range []string{c1.ID, c2.ID} {
+		wg.Add(1)
+		go func(contractID string) {
+			defer wg.Done()
+			<-start
+			_, err := s.ActivateContract(contractID)
+			errs <- err
+		}(id)
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+
+	successes := 0
+	for err := range errs {
+		if err == nil {
+			successes++
+		}
+	}
+	if successes != 1 {
+		t.Fatalf("concurrent activation successes = %d, want 1", successes)
 	}
 }
 

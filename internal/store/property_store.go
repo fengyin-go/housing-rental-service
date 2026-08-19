@@ -1,6 +1,10 @@
 package store
 
-import "rental/internal/model"
+import (
+	"time"
+
+	"rental/internal/model"
+)
 
 func (s *MemoryStore) CreateProperty(p *model.Property) error {
 	s.mu.Lock()
@@ -47,6 +51,23 @@ func (s *MemoryStore) UpdateProperty(p *model.Property) error {
 	}
 	s.properties[p.ID] = p
 	return nil
+}
+
+func (s *MemoryStore) ReserveProperty(id string) (*model.Property, error) {
+	p, err := s.GetProperty(id)
+	if err != nil {
+		return nil, err
+	}
+	if !p.CanReserve() {
+		return nil, ErrConflict
+	}
+	time.Sleep(2 * time.Millisecond)
+	p.Status = model.PropertyRented
+	p.UpdatedAt = time.Now()
+	if err := s.UpdateProperty(p); err != nil {
+		return nil, err
+	}
+	return p, nil
 }
 
 func (s *MemoryStore) DeleteProperty(id string) error {

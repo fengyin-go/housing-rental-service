@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"rental/internal/model"
+	"rental/internal/store"
 	"rental/pkg/idgen"
 )
 
@@ -67,25 +68,19 @@ func (s *Service) ActivateContract(id string) (*model.Contract, error) {
 	if !model.CanTransitionContract(c.Status, model.ContractActive) {
 		return nil, model.NewValidationError("status", "当前状态不可激活")
 	}
-	property, err := s.store.GetProperty(c.PropertyID)
-	if err != nil {
+	next := *c
+	next.Status = model.ContractActive
+	next.UpdatedAt = time.Now()
+	if _, err := s.store.ReserveProperty(next.PropertyID); err != nil {
+		if err == store.ErrConflict {
+			return nil, model.NewValidationError("property_id", "房源当前不可出租")
+		}
 		return nil, err
 	}
-	if property.Status != model.PropertyVacant {
-		return nil, model.NewValidationError("property_id", "房源当前不可出租")
-	}
-	c.Status = model.ContractActive
-	c.UpdatedAt = time.Now()
-	if err := s.store.UpdateContract(c); err != nil {
+	if err := s.store.UpdateContract(&next); err != nil {
 		return nil, err
 	}
-	// 占用房源
-	property.Status = model.PropertyRented
-	property.UpdatedAt = time.Now()
-	if err := s.store.UpdateProperty(property); err != nil {
-		return nil, err
-	}
-	return c, nil
+	return &next, nil
 }
 
 // TerminateContract 终止合同：生效 → 终止，并释放房源。

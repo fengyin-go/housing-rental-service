@@ -18,6 +18,7 @@ type Store interface {
 	GetProperty(id string) (*model.Property, error)
 	ListProperties() []*model.Property
 	UpdateProperty(p *model.Property) error
+	ReserveProperty(id string) (*model.Property, error)
 	DeleteProperty(id string) error
 
 	CreateTenant(t *model.Tenant) error

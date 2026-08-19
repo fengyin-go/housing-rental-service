@@ -24,6 +24,10 @@ type Property struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
+func (p *Property) CanReserve() bool {
+	return p != nil && p.Status == PropertyVacant
+}
+
 func (p *Property) Validate() error {
 	p.Title = strings.TrimSpace(p.Title)
 	p.Address = strings.TrimSpace(p.Address)
