@@ -27,6 +27,10 @@ func CanTransitionRepair(from, to string) bool {
 	return false
 }
 
+func (r *Repair) CanTransitionAtomically(status string) bool {
+	return r != nil && CanTransitionRepair(r.Status, status)
+}
+
 // Repair 报修单。
 type Repair struct {
 	ID          string    `json:"id"`

@@ -1,10 +1,47 @@
 package service
 
 import (
+	"sync"
 	"testing"
 
 	"rental/internal/model"
 )
+
+func TestConcurrentRepairTransitionAcceptsOneWinner(t *testing.T) {
+	s := newTestService()
+	p := seedProperty(t, s, "报修并发房源 101", 300000)
+	tenant := seedTenant(t, s, "报修租客", "13800000041")
+	r, err := s.CreateRepair(model.Repair{PropertyID: p.ID, TenantID: tenant.ID, Title: "门锁故障"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	start := make(chan struct{})
+	errs := make(chan error, 2)
+	var wg sync.WaitGroup
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, err := s.TransitionRepair(r.ID, model.RepairProcessing)
+			errs <- err
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+
+	successes := 0
+	for err := range errs {
+		if err == nil {
+			successes++
+		}
+	}
+	if successes != 1 {
+		t.Fatalf("repair transition successes = %d, want 1", successes)
+	}
+}
 
 // TestListFilters 覆盖各实体列表的多条件筛选。
 func TestListFilters(t *testing.T) {

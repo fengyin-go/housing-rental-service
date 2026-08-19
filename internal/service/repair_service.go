@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"rental/internal/model"
+	"rental/internal/store"
 	"rental/pkg/idgen"
 )
 
@@ -67,12 +68,16 @@ func (s *Service) TransitionRepair(id, status string) (*model.Repair, error) {
 	if !model.CanTransitionRepair(r.Status, status) {
 		return nil, model.NewValidationError("status", "报修状态不可从当前状态流转")
 	}
-	r.Status = status
-	r.UpdatedAt = time.Now()
-	if err := s.store.UpdateRepair(r); err != nil {
+	next := *r
+	next.Status = status
+	next.UpdatedAt = time.Now()
+	if err := s.store.AdvanceRepair(&next); err != nil {
+		if err == store.ErrConflict {
+			return nil, model.NewValidationError("status", "报修状态已被其他请求更新")
+		}
 		return nil, err
 	}
-	return r, nil
+	return &next, nil
 }
 
 func (s *Service) DeleteRepair(id string) error {

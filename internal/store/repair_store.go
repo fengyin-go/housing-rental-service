@@ -1,6 +1,10 @@
 package store
 
-import "rental/internal/model"
+import (
+	"time"
+
+	"rental/internal/model"
+)
 
 func (s *MemoryStore) CreateRepair(r *model.Repair) error {
 	s.mu.Lock()
@@ -36,6 +40,22 @@ func (s *MemoryStore) UpdateRepair(r *model.Repair) error {
 		return ErrNotFound
 	}
 	s.repairs[r.ID] = r
+	return nil
+}
+
+func (s *MemoryStore) AdvanceRepair(r *model.Repair) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	current, ok := s.repairs[r.ID]
+	if !ok {
+		return ErrNotFound
+	}
+	if !current.CanTransitionAtomically(r.Status) {
+		return ErrConflict
+	}
+	next := *r
+	next.UpdatedAt = time.Now()
+	s.repairs[r.ID] = &next
 	return nil
 }
 
