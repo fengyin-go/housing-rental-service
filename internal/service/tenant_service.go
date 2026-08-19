@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"rental/internal/model"
+	"rental/internal/store"
 	"rental/pkg/idgen"
 )
 
@@ -15,7 +16,10 @@ func (s *Service) CreateTenant(t model.Tenant) (*model.Tenant, error) {
 	}
 	t.ID = idgen.Hex()
 	t.CreatedAt = time.Now()
-	if err := s.store.CreateTenant(&t); err != nil {
+	if err := s.store.CreateUniqueTenant(&t); err != nil {
+		if err == store.ErrConflict {
+			return nil, model.NewValidationError("phone", "联系电话已存在")
+		}
 		return nil, err
 	}
 	return &t, nil

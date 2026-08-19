@@ -21,6 +21,7 @@ type Store interface {
 	DeleteProperty(id string) error
 
 	CreateTenant(t *model.Tenant) error
+	CreateUniqueTenant(t *model.Tenant) error
 	GetTenant(id string) (*model.Tenant, error)
 	ListTenants() []*model.Tenant
 	UpdateTenant(t *model.Tenant) error

@@ -1,6 +1,10 @@
 package store
 
-import "rental/internal/model"
+import (
+	"time"
+
+	"rental/internal/model"
+)
 
 func (s *MemoryStore) CreateTenant(t *model.Tenant) error {
 	s.mu.Lock()
@@ -11,6 +15,20 @@ func (s *MemoryStore) CreateTenant(t *model.Tenant) error {
 		}
 	}
 	s.tenants[t.ID] = t
+	return nil
+}
+
+func (s *MemoryStore) CreateUniqueTenant(t *model.Tenant) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, exist := range s.tenants {
+		if exist.PhoneIdentity() == t.PhoneIdentity() {
+			return ErrConflict
+		}
+	}
+	next := *t
+	next.CreatedAt = time.Now()
+	s.tenants[t.ID] = &next
 	return nil
 }
 
