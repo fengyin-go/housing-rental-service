@@ -123,11 +123,11 @@ func TestStateMachines(t *testing.T) {
 	}
 
 	// 账单
-	if !CanTransitionBill(BillUnpaid, BillOverdue) || !CanTransitionBill(BillOverdue, BillPaid) {
-		t.Fatal("bill transitions should be allowed")
+	if !CanTransitionBill(BillUnpaid, BillOverdue) {
+		t.Fatal("unpaid -> overdue should be allowed")
 	}
-	if CanTransitionBill(BillPaid, BillUnpaid) {
-		t.Fatal("paid -> unpaid should be forbidden")
+	if CanTransitionBill(BillPaid, BillUnpaid) || CanTransitionBill(BillOverdue, BillPaid) {
+		t.Fatal("terminal bill transitions should be forbidden")
 	}
 
 	// 报修

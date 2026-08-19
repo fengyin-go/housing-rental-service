@@ -251,18 +251,9 @@ func TestBillService(t *testing.T) {
 		t.Fatalf("status = %q, want overdue", overdue.Status)
 	}
 
-	// 逾期后可缴
-	paid, err := s.PayBill(bill.ID, "transfer")
-	if err != nil {
-		t.Fatalf("PayBill: %v", err)
-	}
-	if paid.Status != model.BillPaid || paid.PaidAt == nil {
-		t.Fatalf("status = %q, PaidAt = %v", paid.Status, paid.PaidAt)
-	}
-
-	// 已缴后再缴失败
+	// 逾期后不可再缴，避免定时任务与缴费请求交错时覆盖终态。
 	if _, err := s.PayBill(bill.ID, "transfer"); !model.IsValidationError(err) {
-		t.Fatalf("expected ValidationError re-paying, got %v", err)
+		t.Fatalf("expected ValidationError paying overdue bill, got %v", err)
 	}
 }
 

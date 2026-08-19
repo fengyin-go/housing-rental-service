@@ -77,6 +77,7 @@ func (s *Service) PayBill(id, method string) (*model.Bill, error) {
 	if !model.CanTransitionBill(b.Status, model.BillPaid) {
 		return nil, model.NewValidationError("status", "当前状态不可标记已缴")
 	}
+	time.Sleep(2 * time.Millisecond)
 	now := time.Now()
 	b.Status = model.BillPaid
 	b.PaidAt = &now

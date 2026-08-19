@@ -16,7 +16,6 @@ const (
 // billTransitions 账单状态机。
 var billTransitions = map[string]map[string]bool{
 	BillUnpaid:  {BillPaid: true, BillOverdue: true},
-	BillOverdue: {BillPaid: true},
 }
 
 // CanTransitionBill 判断账单状态是否可流转。

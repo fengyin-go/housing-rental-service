@@ -1,10 +1,38 @@
 package service
 
 import (
+	"sync"
 	"testing"
 
 	"rental/internal/model"
 )
+
+func TestConcurrentPayAndOverdueHaveOneWinner(t *testing.T) {
+	s := newTestService()
+	p := seedProperty(t, s, "缴费逾期交错房源", 300000)
+	tenant := seedTenant(t, s, "缴费逾期交错租客", "13800000051")
+	c := seedContract(t, s, p.ID, tenant.ID)
+	s.ActivateContract(c.ID)
+	b, err := s.GenerateBill(c.ID, "2026-12")
+	if err != nil { t.Fatal(err) }
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	successes := 0
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func(pay bool) {
+			defer wg.Done()
+			<-start
+			var err error
+			if pay { _, err = s.PayBill(b.ID, model.PaymentMethodCash) } else { _, err = s.MarkBillOverdue(b.ID) }
+			if err == nil { mu.Lock(); successes++; mu.Unlock() }
+		}(i == 0)
+	}
+	close(start)
+	wg.Wait()
+	if successes != 1 { t.Fatalf("pay/overdue successes = %d, want 1", successes) }
+}
 
 // TestListFilters 覆盖各实体列表的多条件筛选。
 func TestListFilters(t *testing.T) {
