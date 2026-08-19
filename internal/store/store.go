@@ -38,6 +38,11 @@ type Store interface {
 	ListBills() []*model.Bill
 	GetBillByContractPeriod(contractID, period string) (*model.Bill, error)
 	UpdateBill(b *model.Bill) error
+	// UpdateBillIfStatus 原子地校验账单状态后更新：仅当账单存在且当前状态等于
+	// fromStatus 时，调用 mutate 修改账单字段并持久化，返回更新后的账单。
+	// 状态不匹配返回 ErrConflict，账单不存在返回 ErrNotFound。
+	// 该原语把「读状态-校验-写回」收拢在写锁内，是缴费与逾期标记并发互斥的基石。
+	UpdateBillIfStatus(id, fromStatus string, mutate func(b *model.Bill)) (*model.Bill, error)
 	DeleteBill(id string) error
 
 	CreateRepair(r *model.Repair) error

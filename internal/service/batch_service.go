@@ -1,9 +1,11 @@
 package service
 
 import (
+	"errors"
 	"time"
 
 	"rental/internal/model"
+	"rental/internal/store"
 )
 
 // BatchTenantResult 批量创建租客的单条结果。
@@ -31,7 +33,8 @@ func (s *Service) BatchCreateTenants(inputs []model.Tenant) ([]*BatchTenantResul
 	return results, nil
 }
 
-// BatchMarkOverdue 将某合同下所有未缴账单标记为逾期，返回处理数量。
+// BatchMarkOverdue 将某合同下所有未缴账单原子地标记为逾期，返回处理数量。
+// 每张账单走 compare-and-update：若已被并发缴费等流转则跳过，绝不覆盖终态。
 func (s *Service) BatchMarkOverdue(contractID string) (int, error) {
 	if _, err := s.store.GetContract(contractID); err != nil {
 		return 0, err
@@ -42,9 +45,15 @@ func (s *Service) BatchMarkOverdue(contractID string) (int, error) {
 		if b.ContractID != contractID || b.Status != model.BillUnpaid {
 			continue
 		}
-		b.Status = model.BillOverdue
-		b.PaidAt = nil
-		if err := s.store.UpdateBill(b); err != nil {
+		_, err := s.store.UpdateBillIfStatus(b.ID, model.BillUnpaid, func(b *model.Bill) {
+			b.Status = model.BillOverdue
+			b.PaidAt = nil
+		})
+		if err != nil {
+			if errors.Is(err, store.ErrConflict) {
+				// 账单已被并发流转（如缴费），跳过以避免覆盖终态。
+				continue
+			}
 			return count, err
 		}
 		count++

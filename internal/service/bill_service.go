@@ -1,10 +1,12 @@
 package service
 
 import (
+	"errors"
 	"sort"
 	"time"
 
 	"rental/internal/model"
+	"rental/internal/store"
 	"rental/pkg/idgen"
 )
 
@@ -68,7 +70,9 @@ func (s *Service) ListBills(filter model.BillFilter, page, size int) ([]*model.B
 	return matched[start:end], total, nil
 }
 
-// PayBill 缴费：标记账单已缴并生成缴费记录。
+// PayBill 缴费：原子地将账单由未缴流转为已缴，并生成缴费记录。
+// 状态流转在存储层以 compare-and-update 原子完成，确保与并发的逾期标记互斥——
+// 只有一方能赢得未缴账单，避免出现账单已逾期却挂着缴费流水、或账单已缴却被覆盖回逾期的不一致。
 func (s *Service) PayBill(id, method string) (*model.Bill, error) {
 	b, err := s.store.GetBill(id)
 	if err != nil {
@@ -77,19 +81,24 @@ func (s *Service) PayBill(id, method string) (*model.Bill, error) {
 	if !model.CanTransitionBill(b.Status, model.BillPaid) {
 		return nil, model.NewValidationError("status", "当前状态不可标记已缴")
 	}
-	time.Sleep(2 * time.Millisecond)
 	now := time.Now()
-	b.Status = model.BillPaid
-	b.PaidAt = &now
-	if err := s.store.UpdateBill(b); err != nil {
+	updated, err := s.store.UpdateBillIfStatus(id, model.BillUnpaid, func(b *model.Bill) {
+		b.Status = model.BillPaid
+		b.PaidAt = &now
+	})
+	if err != nil {
+		if errors.Is(err, store.ErrConflict) {
+			// 并发竞争失败：账单已被另一方流转（如逾期标记），按状态不可流转处理。
+			return nil, model.NewValidationError("status", "当前状态不可标记已缴")
+		}
 		return nil, err
 	}
 	payment := &model.Payment{
 		ID:         idgen.Hex(),
-		BillID:     b.ID,
-		ContractID: b.ContractID,
-		TenantID:   b.TenantID,
-		Amount:     b.Amount,
+		BillID:     updated.ID,
+		ContractID: updated.ContractID,
+		TenantID:   updated.TenantID,
+		Amount:     updated.Amount,
 		Method:     method,
 		PaidAt:     now,
 	}
@@ -99,10 +108,11 @@ func (s *Service) PayBill(id, method string) (*model.Bill, error) {
 	if err := s.store.CreatePayment(payment); err != nil {
 		return nil, err
 	}
-	return b, nil
+	return updated, nil
 }
 
-// MarkBillOverdue 标记账单逾期。
+// MarkBillOverdue 标记账单逾期：原子地将账单由未缴流转为逾期。
+// 与缴费并发时，存储层 compare-and-update 保证只有一方胜出。
 func (s *Service) MarkBillOverdue(id string) (*model.Bill, error) {
 	b, err := s.store.GetBill(id)
 	if err != nil {
@@ -111,11 +121,17 @@ func (s *Service) MarkBillOverdue(id string) (*model.Bill, error) {
 	if !model.CanTransitionBill(b.Status, model.BillOverdue) {
 		return nil, model.NewValidationError("status", "当前状态不可标记逾期")
 	}
-	b.Status = model.BillOverdue
-	if err := s.store.UpdateBill(b); err != nil {
+	updated, err := s.store.UpdateBillIfStatus(id, model.BillUnpaid, func(b *model.Bill) {
+		b.Status = model.BillOverdue
+	})
+	if err != nil {
+		if errors.Is(err, store.ErrConflict) {
+			// 并发竞争失败：账单已被另一方流转（如缴费），按状态不可流转处理。
+			return nil, model.NewValidationError("status", "当前状态不可标记逾期")
+		}
 		return nil, err
 	}
-	return b, nil
+	return updated, nil
 }
 
 func (s *Service) DeleteBill(id string) error {
