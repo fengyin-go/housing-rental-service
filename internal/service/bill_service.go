@@ -1,10 +1,12 @@
 package service
 
 import (
+	"errors"
 	"sort"
 	"time"
 
 	"rental/internal/model"
+	"rental/internal/store"
 	"rental/pkg/idgen"
 )
 
@@ -78,11 +80,6 @@ func (s *Service) PayBill(id, method string) (*model.Bill, error) {
 		return nil, model.NewValidationError("status", "当前状态不可标记已缴")
 	}
 	now := time.Now()
-	b.Status = model.BillPaid
-	b.PaidAt = &now
-	if err := s.store.UpdateBill(b); err != nil {
-		return nil, err
-	}
 	payment := &model.Payment{
 		ID:         idgen.Hex(),
 		BillID:     b.ID,
@@ -95,7 +92,18 @@ func (s *Service) PayBill(id, method string) (*model.Bill, error) {
 	if err := payment.Validate(); err != nil {
 		return nil, err
 	}
+	if _, err := s.store.GetPaymentByBill(b.ID); err == nil {
+		return nil, model.NewValidationError("bill_id", "该账单已存在缴费记录")
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return nil, err
+	}
 	if err := s.store.CreatePayment(payment); err != nil {
+		return nil, err
+	}
+	b.Status = model.BillPaid
+	b.PaidAt = &now
+	if err := s.store.UpdateBill(b); err != nil {
+		_ = s.store.DeletePayment(payment.ID)
 		return nil, err
 	}
 	return b, nil

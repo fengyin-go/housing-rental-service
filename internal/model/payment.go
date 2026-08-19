@@ -39,10 +39,14 @@ func (p *Payment) Validate() error {
 	if p.Method == "" {
 		p.Method = PaymentMethodTransfer
 	}
-	if p.Method != PaymentMethodCash && p.Method != PaymentMethodTransfer {
+	if !IsSupportedPaymentMethod(p.Method) {
 		return NewValidationError("method", "缴费方式不合法")
 	}
 	return nil
+}
+
+func IsSupportedPaymentMethod(method string) bool {
+	return method == PaymentMethodCash || method == PaymentMethodTransfer
 }
 
 // PaymentFilter 缴费记录筛选条件。

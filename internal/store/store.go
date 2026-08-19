@@ -48,6 +48,7 @@ type Store interface {
 
 	CreatePayment(p *model.Payment) error
 	GetPayment(id string) (*model.Payment, error)
+	GetPaymentByBill(billID string) (*model.Payment, error)
 	ListPayments() []*model.Payment
 	DeletePayment(id string) error
 }

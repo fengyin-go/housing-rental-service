@@ -19,6 +19,17 @@ func (s *MemoryStore) GetPayment(id string) (*model.Payment, error) {
 	return p, nil
 }
 
+func (s *MemoryStore) GetPaymentByBill(billID string) (*model.Payment, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, p := range s.payments {
+		if p.BillID == billID {
+			return p, nil
+		}
+	}
+	return nil, ErrNotFound
+}
+
 func (s *MemoryStore) ListPayments() []*model.Payment {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
