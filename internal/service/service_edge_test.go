@@ -1,10 +1,35 @@
 package service
 
 import (
+	"sync"
 	"testing"
 
 	"rental/internal/model"
 )
+
+func TestConcurrentTenantCreationKeepsPhoneUnique(t *testing.T) {
+	s := newTestService()
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, _ = s.CreateTenant(model.Tenant{Name: "重复租客", Phone: "13800000051", IDCard: "110101199001011234"})
+		}()
+	}
+	close(start)
+	wg.Wait()
+
+	_, total, err := s.ListTenants(model.TenantFilter{Keyword: "13800000051"}, 1, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 {
+		t.Fatalf("tenants for one phone = %d, want 1", total)
+	}
+}
 
 // TestListFilters 覆盖各实体列表的多条件筛选。
 func TestListFilters(t *testing.T) {

@@ -33,6 +33,10 @@ func (t *Tenant) Validate() error {
 	return nil
 }
 
+func (t *Tenant) PhoneKey() string {
+	return t.Phone
+}
+
 // TenantFilter 租客筛选条件。
 type TenantFilter struct {
 	Keyword string
