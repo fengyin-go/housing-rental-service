@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"rental/internal/model"
+	"rental/internal/store"
 	"rental/pkg/idgen"
 )
 
@@ -16,9 +17,6 @@ func (s *Service) GenerateBill(contractID, period string) (*model.Bill, error) {
 	}
 	if contract.Status != model.ContractActive {
 		return nil, model.NewValidationError("contract_id", "仅生效中的合同可生成账单")
-	}
-	if _, err := s.store.GetBillByContractPeriod(contractID, period); err == nil {
-		return nil, model.NewValidationError("period", "该账期账单已存在")
 	}
 	bill := &model.Bill{
 		ID:         idgen.Hex(),
@@ -32,7 +30,10 @@ func (s *Service) GenerateBill(contractID, period string) (*model.Bill, error) {
 	if err := bill.Validate(); err != nil {
 		return nil, err
 	}
-	if err := s.store.CreateBill(bill); err != nil {
+	if err := s.store.CreateBillForPeriod(bill); err != nil {
+		if err == store.ErrConflict {
+			return nil, model.NewValidationError("period", "该账期账单已存在")
+		}
 		return nil, err
 	}
 	return bill, nil

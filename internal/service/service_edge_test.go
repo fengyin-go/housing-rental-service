@@ -1,10 +1,42 @@
 package service
 
 import (
+	"sync"
 	"testing"
 
 	"rental/internal/model"
 )
+
+func TestConcurrentBillGenerationKeepsOnePeriod(t *testing.T) {
+	s := newTestService()
+	p := seedProperty(t, s, "账单并发房源 101", 300000)
+	tenant := seedTenant(t, s, "账单租客", "13800000021")
+	c := seedContract(t, s, p.ID, tenant.ID)
+	if _, err := s.ActivateContract(c.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, _ = s.GenerateBill(c.ID, "2026-09")
+		}()
+	}
+	close(start)
+	wg.Wait()
+
+	_, total, err := s.ListBills(model.BillFilter{ContractID: c.ID, Period: "2026-09"}, 1, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 {
+		t.Fatalf("bills for one contract period = %d, want 1", total)
+	}
+}
 
 // TestListFilters 覆盖各实体列表的多条件筛选。
 func TestListFilters(t *testing.T) {

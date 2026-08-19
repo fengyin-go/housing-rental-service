@@ -34,6 +34,7 @@ type Store interface {
 	DeleteContract(id string) error
 
 	CreateBill(b *model.Bill) error
+	CreateBillForPeriod(b *model.Bill) error
 	GetBill(id string) (*model.Bill, error)
 	ListBills() []*model.Bill
 	GetBillByContractPeriod(contractID, period string) (*model.Bill, error)

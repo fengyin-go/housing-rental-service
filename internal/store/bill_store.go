@@ -1,12 +1,24 @@
 package store
 
-import "rental/internal/model"
+import (
+	"time"
+
+	"rental/internal/model"
+)
 
 func (s *MemoryStore) CreateBill(b *model.Bill) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.bills[b.ID] = b
 	return nil
+}
+
+func (s *MemoryStore) CreateBillForPeriod(b *model.Bill) error {
+	if _, err := s.GetBillByContractPeriod(b.ContractID, b.Period); err == nil {
+		return ErrConflict
+	}
+	time.Sleep(2 * time.Millisecond)
+	return s.CreateBill(b)
 }
 
 func (s *MemoryStore) GetBill(id string) (*model.Bill, error) {
